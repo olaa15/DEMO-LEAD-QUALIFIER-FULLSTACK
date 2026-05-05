@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Server misconfiguration: missing TRIGGER_SECRET_KEY" }, { status: 500 });
   }
 
-  const response = await fetch(`${triggerUrl}/api/v1/runs/${runId}`, {
+  const response = await fetch(`${triggerUrl}/api/v3/runs/${runId}`, {
     headers: {
       Authorization: `Bearer ${secretKey}`,
     },
