@@ -17,3 +17,15 @@ export interface QualificationResult {
   nextSteps: string[];
   qualifiedAt: string;
 }
+
+export interface SubscriptionStatus {
+  plan: "free" | "pro";
+  status: string;
+  currentPeriodEnd: string | null;
+}
+
+export interface UsageStatus {
+  count: number;
+  limit: number | null;
+  allowed: boolean;
+}

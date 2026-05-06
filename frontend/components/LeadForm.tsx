@@ -6,6 +6,8 @@ import { LeadPayload, QualificationResult } from "@/lib/types";
 interface LeadFormProps {
   onResult: (result: QualificationResult) => void;
   onSaved?: () => void;
+  onLimitReached?: (count: number) => void;
+  disableForm?: boolean;
 }
 
 const INITIAL: LeadPayload = {
@@ -25,7 +27,7 @@ type AnalysisState = "idle" | "submitting" | "polling" | "done" | "error";
 const POLLING_STATUS_DONE = new Set(["COMPLETED", "FAILED", "CANCELED", "TIMED_OUT", "CRASHED", "SYSTEM_FAILURE"]);
 const POLLING_STATUS_OK = "COMPLETED";
 
-export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
+export default function LeadForm({ onResult, onSaved, onLimitReached, disableForm }: LeadFormProps) {
   const [form, setForm] = useState<LeadPayload>(INITIAL);
   const [state, setState] = useState<AnalysisState>("idle");
   const [statusMsg, setStatusMsg] = useState("");
@@ -54,6 +56,15 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
+
+      if (res.status === 402) {
+        const data = await res.json();
+        onLimitReached?.(data.currentCount ?? 2);
+        setState("error");
+        setError(data.message ?? "Daily limit reached. Upgrade to Pro for unlimited access.");
+        return;
+      }
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to trigger analysis");
 
@@ -101,6 +112,31 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
   }
 
   const isAnalyzing = state === "submitting" || state === "polling";
+  const isDisabled = isAnalyzing || !!disableForm;
+
+  // When the form is disabled (free-tier limit reached), render a div so the
+  // upgrade CTA <form> in the footer is not nested inside another <form>.
+  if (disableForm) {
+    return (
+      <div className="form-card">
+        <div className="form-grid" style={{ opacity: 0.4, pointerEvents: "none", userSelect: "none" }}>
+          {/* Faded fields — not interactive */}
+          <div className="field-group"><label className="field-label">Company Name</label><input className="field-input" type="text" disabled placeholder="Acme Corp" /></div>
+          <div className="field-group"><label className="field-label">Contact Name</label><input className="field-input" type="text" disabled placeholder="Jane Smith" /></div>
+          <div className="field-group"><label className="field-label">Email</label><input className="field-input" type="email" disabled placeholder="jane@acme.com" /></div>
+          <div className="field-group"><label className="field-label">Industry</label><input className="field-input" type="text" disabled placeholder="SaaS / B2B Software" /></div>
+        </div>
+        <div className="form-footer">
+          <form action="/api/billing/checkout" method="POST">
+            <button type="submit" className="submit-btn" style={{ background: "#ff4d2e", opacity: 1 }}>
+              <span className="btn-label">Upgrade to Pro — £29/month</span>
+              <span className="btn-arrow">→</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="form-card">
@@ -115,7 +151,7 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
             placeholder="Acme Corp"
             value={form.companyName}
             onChange={(e) => set("companyName", e.target.value)}
-            disabled={isAnalyzing}
+            disabled={isDisabled}
           />
         </div>
 
@@ -128,7 +164,7 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
             placeholder="Jane Smith"
             value={form.contactName}
             onChange={(e) => set("contactName", e.target.value)}
-            disabled={isAnalyzing}
+            disabled={isDisabled}
           />
         </div>
 
@@ -141,7 +177,7 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
             placeholder="jane@acme.com"
             value={form.email}
             onChange={(e) => set("email", e.target.value)}
-            disabled={isAnalyzing}
+            disabled={isDisabled}
           />
         </div>
 
@@ -154,7 +190,7 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
             placeholder="SaaS / B2B Software"
             value={form.industry}
             onChange={(e) => set("industry", e.target.value)}
-            disabled={isAnalyzing}
+            disabled={isDisabled}
           />
         </div>
 
@@ -166,7 +202,7 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
             required
             value={form.companySize}
             onChange={(e) => set("companySize", e.target.value as LeadPayload["companySize"])}
-            disabled={isAnalyzing}
+            disabled={isDisabled}
           >
             <option value="1-10">1–10 employees</option>
             <option value="11-50">11–50 employees</option>
@@ -188,7 +224,7 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
               placeholder="48000"
               value={form.estimatedBudget || ""}
               onChange={(e) => set("estimatedBudget", Number(e.target.value))}
-              disabled={isAnalyzing}
+              disabled={isDisabled}
             />
           </div>
         </div>
@@ -200,7 +236,7 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
             required
             value={form.timeline}
             onChange={(e) => set("timeline", e.target.value as LeadPayload["timeline"])}
-            disabled={isAnalyzing}
+            disabled={isDisabled}
           >
             <option value="immediate">Immediate</option>
             <option value="1-3months">1–3 months</option>
@@ -219,7 +255,7 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
             placeholder="Describe the key challenges this lead is trying to solve…"
             value={form.painPoints}
             onChange={(e) => set("painPoints", e.target.value)}
-            disabled={isAnalyzing}
+            disabled={isDisabled}
           />
         </div>
 
@@ -233,7 +269,7 @@ export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
             placeholder="Authority level, competing vendors, previous interactions…"
             value={form.additionalNotes}
             onChange={(e) => set("additionalNotes", e.target.value)}
-            disabled={isAnalyzing}
+            disabled={isDisabled}
           />
         </div>
       </div>

@@ -2,11 +2,17 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import AuthNav from "@/components/AuthNav";
 import LeadApp from "@/components/LeadApp";
 
-export default async function Home() {
+interface Props {
+  searchParams: Promise<{ billing?: string }>;
+}
+
+export default async function Home({ searchParams }: Props) {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  const { billing } = await searchParams;
 
   return (
     <main className="page-root">
@@ -25,7 +31,7 @@ export default async function Home() {
 
         <div className="header-rule" />
 
-        <LeadApp />
+        <LeadApp billingMessage={billing} />
       </div>
     </main>
   );

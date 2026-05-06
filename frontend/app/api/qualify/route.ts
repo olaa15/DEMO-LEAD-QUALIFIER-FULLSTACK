@@ -1,12 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LeadPayload } from "@/lib/types";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, createSupabaseServiceClient } from "@/lib/supabase/server";
 
 export async function POST(req: NextRequest) {
   const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const serviceClient = createSupabaseServiceClient();
+
+  // Check subscription tier
+  const { data: sub } = await serviceClient
+    .from("user_subscriptions")
+    .select("plan, status")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const isPro = sub?.plan === "pro" && sub?.status === "active";
+
+  // Enforce free-tier daily limit with an atomic RPC
+  if (!isPro) {
+    const { data: usage, error: rpcError } = await serviceClient
+      .rpc("check_and_increment_daily_usage", { p_user_id: user.id });
+
+    if (rpcError) {
+      console.error("Usage RPC error:", rpcError.message);
+      return NextResponse.json({ error: "Usage check failed" }, { status: 500 });
+    }
+
+    const row = Array.isArray(usage) ? usage[0] : usage;
+    if (!row?.allowed) {
+      return NextResponse.json(
+        {
+          error: "free_limit_reached",
+          message: "You've used your 2 free qualifications for today. Upgrade to Pro for unlimited access.",
+          currentCount: row?.current_count ?? 2,
+          limit: 2,
+        },
+        { status: 402 }
+      );
+    }
   }
 
   const payload: LeadPayload = await req.json();
