@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LeadPayload } from "@/lib/types";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(req: NextRequest) {
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const payload: LeadPayload = await req.json();
 
   const triggerUrl = process.env.TRIGGER_API_URL ?? "https://api.trigger.dev";

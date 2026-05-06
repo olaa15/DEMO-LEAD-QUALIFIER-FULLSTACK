@@ -5,6 +5,7 @@ import { LeadPayload, QualificationResult } from "@/lib/types";
 
 interface LeadFormProps {
   onResult: (result: QualificationResult) => void;
+  onSaved?: () => void;
 }
 
 const INITIAL: LeadPayload = {
@@ -24,7 +25,7 @@ type AnalysisState = "idle" | "submitting" | "polling" | "done" | "error";
 const POLLING_STATUS_DONE = new Set(["COMPLETED", "FAILED", "CANCELED", "TIMED_OUT", "CRASHED", "SYSTEM_FAILURE"]);
 const POLLING_STATUS_OK = "COMPLETED";
 
-export default function LeadForm({ onResult }: LeadFormProps) {
+export default function LeadForm({ onResult, onSaved }: LeadFormProps) {
   const [form, setForm] = useState<LeadPayload>(INITIAL);
   const [state, setState] = useState<AnalysisState>("idle");
   const [statusMsg, setStatusMsg] = useState("");
@@ -74,6 +75,13 @@ export default function LeadForm({ onResult }: LeadFormProps) {
             if (statusData.status === POLLING_STATUS_OK) {
               setState("done");
               onResult(statusData.output);
+              fetch("/api/qualify/save", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ lead: form, result: statusData.output }),
+              })
+                .then(() => onSaved?.())
+                .catch((e) => console.warn("Failed to save lead:", e));
             } else {
               setState("error");
               setError(`Analysis ${statusData.status.toLowerCase()}. Please try again.`);

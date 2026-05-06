@@ -5,7 +5,7 @@ import LeadForm from "./LeadForm";
 import QualificationResult from "./QualificationResult";
 import { QualificationResult as QRType } from "@/lib/types";
 
-export default function LeadQualifier() {
+export default function LeadQualifier({ onSaved }: { onSaved?: () => void }) {
   const [result, setResult] = useState<QRType | null>(null);
 
   function handleResult(r: QRType) {
@@ -22,7 +22,7 @@ export default function LeadQualifier() {
 
   return (
     <>
-      <LeadForm onResult={handleResult} />
+      <LeadForm onResult={handleResult} onSaved={onSaved} />
       {result && (
         <div id="result-section" className="result-section-wrapper">
           <div className="result-section-heading">
